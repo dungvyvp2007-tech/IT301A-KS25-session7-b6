@@ -1,126 +1,123 @@
-import random
 import sys
 import timeit
 
-
-def make_prices():
-    """Trả về danh sách giá đóng cửa mẫu 10 phiên của mã FPT."""
-    return [98000, 97500, 96200, 95400, 96800, 99100, 100500, 102800, 101900, 103500]
+MIN_PRICE = 1_000
+MAX_PRICE = 10_000_000
 
 
-def format_vnd(amount):
-    """Định dạng số nguyên thành chuỗi tiền tệ Việt Nam (ví dụ: 102.800đ)."""
-    return f"{amount:,}".replace(",", ".") + "đ"
+def make_prices() -> list[int]:
+    """Tra ve danh sach gia dong cua mau 10 phien cua FPT."""
+    return [
+        98000,
+        99500,
+        97000,
+        96000,
+        101000,
+        100500,
+        102000,
+        101500,
+        103000,
+        104100,
+    ]
 
 
-def add_price(prices, raw_value):
-    """
-    Kiểm tra và thêm giá phiên mới vào danh sách prices.
-    Giá hợp lệ là số nguyên trong đoạn [1.000, 10.000.000].
-    Trả về (True, số_phiên_mới) nếu hợp lệ, hoặc (False, thông_báo_lỗi) nếu sai.
-    """
-    try:
-        # Không chấp nhận số thực dạng chuỗi như '1000.5' hoặc khoảng trắng rỗng
-        if isinstance(raw_value, bool):
-            raise ValueError
-        price = int(str(raw_value).strip())
-    except (ValueError, TypeError):
-        return False, "Giá không hợp lệ. Vui lòng nhập số nguyên từ 1.000 đến 10.000.000."
+def validate_price(price: int) -> bool:
+    """Kiem tra gia dong cua co la so nguyen hop le trong khoang cho phep."""
+    return isinstance(price, int) and not isinstance(price, bool) and MIN_PRICE <= price <= MAX_PRICE
 
-    if price < 1000 or price > 10_000_000:
-        return False, "Giá ngoài khoảng cho phép (1.000 - 10.000.000đ)."
 
+def add_price(prices: list[int], price: int) -> int:
+    """Them gia phien moi vao danh sach va tra ve so thu tu phien moi (1-based)."""
+    if not validate_price(price):
+        raise ValueError("Giá đóng cửa phải là số nguyên từ 1.000đ đến 10.000.000đ.")
     prices.append(price)
-    return True, len(prices)
+    return len(prices)
 
 
-def get_recent_prices(prices, raw_k):
-    """
-    Lấy k phiên gần nhất và tính giá trung bình (làm tròn xuống).
-    Trả về (True, (danh_sách_k_phiên, giá_trung_bình)) hoặc (False, thông_báo_lỗi).
-    """
-    try:
-        if isinstance(raw_k, bool):
-            raise ValueError
-        k = int(str(raw_k).strip())
-    except (ValueError, TypeError):
-        return False, "Số phiên không hợp lệ. Vui lòng nhập số nguyên dương."
-
-    if k <= 0:
-        return False, "Số phiên phải là số nguyên dương."
-
+def recent_prices(prices: list[int], k: int) -> list[int]:
+    """Lay k phien gan nhat; neu k lon hon so phien hien co thi lay tat ca."""
+    if not isinstance(k, int) or isinstance(k, bool) or k <= 0:
+        raise ValueError("Số phiên k phải là số nguyên dương.")
     if not prices:
-        return False, "Danh sách giá đang trống."
-
-    # Bẫy 3: Nếu k lớn hơn số phiên hiện có thì lấy tất cả
-    actual_k = min(k, len(prices))
-    recent = prices[-actual_k:]
-    avg_price = sum(recent) // actual_k
-    return True, (recent, avg_price)
+        return []
+    count = min(k, len(prices))
+    return prices[-count:]
 
 
-def best_trade(prices):
+def average_price(prices: list[int], k: int) -> int | None:
+    """Tinh gia trung binh lam tron xuong cua k phien gan nhat."""
+    subset = recent_prices(prices, k)
+    if not subset:
+        return None
+    return sum(subset) // len(subset)
+
+
+def best_trade(prices: list[int]) -> tuple[int, int, int] | None:
     """
-    Tìm thời điểm mua 1 lần và bán ở 1 phiên sau đó để lãi nhiều nhất.
-    Độ phức tạp: Thời gian O(n), bộ nhớ phụ O(1).
-    Trả về tuple (phiên_mua, phiên_bán, tiền_lãi) với chỉ số tính từ 1,
-    hoặc None nếu không có cách mua bán nào có lãi.
+    Tim thoi diem mua/ban lai cao nhat trong 1 luot duyet, bo nho phu O(1).
+    Neu hoa lai, uu tien phien ban som nhat, sau do phien mua som nhat.
+    Tra ve (buy_session, sell_session, profit) theo chi so 1-based hoac None.
     """
     if len(prices) < 2:
         return None
 
     min_price = prices[0]
     min_idx = 0
-    best_buy_idx = -1
-    best_sell_idx = -1
-    max_profit = 0
+    best_profit = 0
+    best_buy_idx = 0
+    best_sell_idx = 0
 
-    for sell_idx in range(1, len(prices)):
-        current_price = prices[sell_idx]
+    for idx in range(1, len(prices)):
+        current_price = prices[idx]
         profit = current_price - min_price
-
-        # Dùng dấu > nghiêm ngặt để ưu tiên phiên bán sớm nhất khi cùng mức lãi
-        if profit > max_profit:
-            max_profit = profit
+        if profit > best_profit:
+            best_profit = profit
             best_buy_idx = min_idx
-            best_sell_idx = sell_idx
+            best_sell_idx = idx
 
-        # Dùng dấu < nghiêm ngặt để ưu tiên phiên mua sớm nhất khi cùng mức đáy
         if current_price < min_price:
             min_price = current_price
-            min_idx = sell_idx
+            min_idx = idx
 
-    if max_profit <= 0:
+    if best_profit <= 0:
         return None
 
-    return (best_buy_idx + 1, best_sell_idx + 1, max_profit)
+    return (best_buy_idx + 1, best_sell_idx + 1, best_profit)
 
 
-def benchmark(sizes=(50000, 100000, 200000), loops=5):
-    """
-    Đo thời gian thực thi best_trade (ms) và dung lượng list giá (byte)
-    ứng với các kích thước dữ liệu trong sizes.
-    Trả về danh sách các dict chứa kết quả đo từng mốc.
-    """
-    rng = random.Random(42)
-    results = []
-    prev_time_ms = None
+def format_vnd(amount: int) -> str:
+    """Dinh dang so tien theo kieu Viet Nam (dau cham phan cach nghin + đ)."""
+    return f"{amount:,}".replace(",", ".") + "đ"
+
+
+def format_best_trade(result: tuple[int, int, int] | None) -> str:
+    """Dinh dang ket qua best_trade theo dung mau thong bao cua de."""
+    if result is None:
+        return "Không có cách mua bán nào có lãi."
+    buy_session, sell_session, profit = result
+    return f"Mua phiên {buy_session}, bán phiên {sell_session}: lãi {format_vnd(profit)} mỗi cổ phiếu."
+
+
+def benchmark(sizes: tuple[int, ...] = (50_000, 100_000, 200_000), repeat: int = 7) -> list[dict[str, float | int | None]]:
+    """Do thoi gian best_trade bang timeit va sys.getsizeof cua list gia."""
+    results: list[dict[str, float | int | None]] = []
+    prev_ms: float | None = None
 
     for n in sizes:
-        sample_prices = [rng.randint(10000, 200000) for _ in range(n)]
-        mem_bytes = sys.getsizeof(sample_prices)
+        sample = [90_000 + ((i * 37) % 15_000) - 5_000 for i in range(n)]
+        timer = timeit.Timer(lambda s=sample: best_trade(s))
+        best_sec = min(timer.repeat(repeat=repeat, number=1))
+        elapsed_ms = round(best_sec * 1000.0, 2)
+        ratio = round(elapsed_ms / prev_ms, 1) if (prev_ms is not None and prev_ms > 0) else None
+        prev_ms = elapsed_ms
 
-        total_sec = timeit.timeit(lambda: best_trade(sample_prices), number=loops)
-        avg_ms = (total_sec / loops) * 1000
-
-        ratio = (avg_ms / prev_time_ms) if prev_time_ms and prev_time_ms > 0 else None
-        prev_time_ms = avg_ms
-
-        results.append({
-            "n": n,
-            "time_ms": avg_ms,
-            "ratio": ratio,
-            "mem_bytes": mem_bytes,
-        })
+        results.append(
+            {
+                "n": n,
+                "best_trade_ms": elapsed_ms,
+                "ratio": ratio,
+                "sizeof_bytes": sys.getsizeof(sample),
+            }
+        )
 
     return results

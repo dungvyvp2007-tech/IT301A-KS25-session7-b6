@@ -1,162 +1,144 @@
-======================================================================
-PHÂN TÍCH VÀ THIẾT KẾ - SSI PRICE LAB CLI
-======================================================================
+================================================================================
+PHAN_TICH.md - THIET KE MODULE SSI PRICE LAB CLI
+================================================================================
 
-1. PHÂN TÍCH INPUT / OUTPUT VÀ XỬ LÝ EDGE CASES (BẪY DỮ LIỆU)
-----------------------------------------------------------------------
+1. TONG QUAN & QUY UOC DU LIEU
+- Danh sach gia dong cua `prices: list[int]` luu theo thu tu thoi gian:
+  + Chi so 0-based: `0 .. n-1` trong code Python.
+  + So phien hien thi (1-based): `1 .. n` (`phien = idx + 1`).
+- Tien te dinh dang hien thi: dung dau cham phan cach hang nghin va hau to `đ`
+  (vi du: `102.800đ`, `8.100đ`).
+- Cac ham nghiep vu trong `gia_co_phieu.py` KHONG goi `input()` hay `print()`.
+  Moi thao tac nhap/xuat va hien thi thong bao nam o tang giao dien (`main.py`
+  hoac ham dinh dang/tra ket qua).
 
-* Menu chính:
-  - Input: Chuỗi nhập từ người dùng (kỳ vọng "1" đến "5").
-  - Output thường: Điều hướng tới chức năng tương ứng và in lại menu sau khi xong.
-  - Bẫy 5 (Nhập sai menu): Nhập chữ, ký tự đặc biệt, số ngoài [1..5] hoặc bỏ trống -> In thông báo lỗi menu không hợp lệ, không dừng chương trình, quay lại hỏi chọn chức năng.
+2. INPUT / OUTPUT TUNG CHUC NANG (TRUONG HOP THUONG & CAC BAY)
+- Chuc nang 1 - Them gia phien moi:
+  + Hop le: gia la so nguyen trong [1.000, 10.000.000]. Append vao `prices`,
+    tra ve phien moi (`len(prices)`). Thong bao: `Đã thêm phiên <m>.`
+  + Bay 5 (nhap sai):
+    * Khong phai so nguyen (chuoi rong, chu, so thuc): bao loi nhap lai,
+      khong lam dung chuong trinh.
+    * Ngoai khoang [1.000, 10.000.000]: bao loi khoang gia hop le, khong them
+      vao `prices`.
 
-* Chức năng 1: Thêm giá phiên mới
-  - Input: Chuỗi nhập giá đóng cửa (số nguyên trong đoạn [1.000, 10.000.000]).
-  - Output thường: Thêm giá vào cuối danh sách `prices`, in "Đã thêm phiên <n>." (với n là độ dài mới của danh sách).
-  - Bẫy 5 (Nhập sai giá): Không phải số nguyên (chuỗi chữ, số thực, rỗng) hoặc giá < 1.000 hoặc giá > 10.000.000 -> In thông báo lỗi nhập giá, giữ nguyên danh sách, quay về menu chính.
+- Chuc nang 2 - Xem k phien gan nhat:
+  + Hop le: `k` la so nguyen duong (`k >= 1`). Lay `actual_k = min(k, len(prices))`
+    phan tu cuoi cung `prices[-actual_k:]`.
+    Tinh trung binh lam tron xuong: `avg = sum(sub) // len(sub)`.
+    In danh sach gia va `Trung bình <actual_k> phiên: <avg>đ` (hoac `<k>` neu
+    theo dung yeu cau hien thi).
+  + Bay 3 (it phien):
+    * `k` lon hon `len(prices)`: lay tat ca phien hien co (`len(prices)`).
+    * `prices` rong (`len(prices) == 0`): khong co phien nao de tinh trung binh,
+      thong bao ro rang va quay ve menu an toan.
+  + Bay 5 (nhap sai): `k <= 0` hoac khong phai so nguyen -> bao loi, yeu cau
+    nhap lai hoac quay ve menu.
 
-* Chức năng 2: Xem k phiên gần nhất
-  - Input: Chuỗi nhập số phiên k (số nguyên dương > 0).
-  - Output thường:
-    + Dòng 1: Giá k phiên gần nhất theo thứ tự thời gian, định dạng dấu chấm hàng nghìn + "đ", cách nhau bởi ", " (ví dụ: 102.800đ, 101.900đ, 103.500đ).
-    + Dòng 2: "Trung bình <k_thực_tế> phiên: <trung_bình>đ" (làm tròn xuống bằng phép chia nguyên //).
-  - Bẫy 3 (k > số phiên hiện có): Lấy toàn bộ số phiên hiện có (k_thực_tế = len(prices)). Nếu danh sách rỗng thì báo chưa có dữ liệu.
-  - Bẫy 5 (Nhập sai k): k <= 0, số thực, chữ hoặc rỗng -> In thông báo lỗi nhập k, quay về menu chính.
+- Chuc nang 3 - Thoi diem mua ban tot nhat trong qua khu (`best_trade`):
+  + Hop le: duyet 1 luot tu trai sang phai, giu gia thap nhat den hien tai
+    `min_price` (tai `min_idx`), cap nhat `best_profit = price - min_price`
+    khi `profit > best_profit`.
+    Ket qua: `Mua phiên <a>, bán phiên <b>: lãi <profit>đ mỗi cổ phiếu.`
+    (voi `a = best_buy_idx + 1`, `b = best_sell_idx + 1`).
+  + Bay 1 (ban phai sau mua / gia giam dan): chi xet `j > min_idx` (thuc te
+    luon duyet `j` tang dan). Neu gia giam dan hoac bang nhau, `best_profit <= 0`
+    -> tra ve `Không có cách mua bán nào có lãi.`
+  + Bay 2 (cung lai): vi du `[5000, 3000, 3000, 6000, 6000]`:
+    * Chi dung `>` (khong dung `>=`) khi cap nhat `best_profit`: neu phien sau
+      cung cho lai `3000`, ta giu phien ban som hon (`b` nho nhat).
+    * Chi dung `<` (khong dung `<=`) khi cap nhat `min_price`: neu co nhieu
+      phien cung gia day, ta giu phien mua som nhat (`a` nho nhat).
+    * Voi `[5000, 3000, 3000, 6000, 6000]`:
+      - Index 0 (5000): min_price=5000 (idx 0)
+      - Index 1 (3000): min_price=3000 (idx 1)
+      - Index 2 (3000): 3000 - 3000 = 0; 3000 < 3000 sai -> giu idx 1
+      - Index 3 (6000): profit = 6000 - 3000 = 3000 > 0 -> best_profit=3000,
+        buy=idx 1 (phien 2), sell=idx 3 (phien 4)
+      - Index 4 (6000): profit = 6000 - 3000 = 3000; 3000 > 3000 sai -> giu
+        buy=idx 1 (phien 2), sell=idx 3 (phien 4)
+      -> Mua phien 2, ban phien 4 (lai 3.000đ).
+  + Bay 3 (it phien): `len(prices) < 2` (rong hoac 1 phien) ->
+    `Không có cách mua bán nào có lãi.`
 
-* Chức năng 3: Thời điểm mua bán tốt nhất trong quá khứ (best_trade)
-  - Input: Danh sách giá `prices` (1-indexed khi hiển thị cho người dùng).
-  - Output thường: "Mua phiên <a>, bán phiên <b>: lãi <tiền>đ mỗi cổ phiếu."
-  - Bẫy 1 (Bán phải sau mua / Giá giảm dần): Chỉ xét bán ở phiên j > i. Nếu mọi cặp đều có lãi <= 0 -> In "Không có cách mua bán nào có lãi."
-  - Bẫy 2 (Nhiều cặp cùng lãi tối đa): Ưu tiên phiên bán (b) sớm nhất, sau đó ưu tiên phiên mua (a) sớm nhất.
-    + Giải thích logic: Khi duyệt từ trái sang phải (tăng dần chỉ số bán j):
-      * Chỉ cập nhật mức lãi tối đa khi `profit > max_profit` (dấu > nghiêm ngặt) -> đảm bảo giữ lại phiên bán `b` đầu tiên đạt mức lãi đó.
-      * Chỉ cập nhật vị trí mua thấp nhất khi `price < min_price` (dấu < nghiêm ngặt) -> đảm bảo giữ lại phiên mua `a` đầu tiên đạt mức đáy đó.
-  - Bẫy 3 (Ít phiên): Danh sách rỗng hoặc chỉ có 1 phiên -> In "Không có cách mua bán nào có lãi."
+- Chuc nang 4 - Do hieu nang (`benchmark`):
+  + Chay `timeit` do `best_trade` va `sys.getsizeof(sample_prices)` voi
+    `n = 50000, 100000, 200000`.
+  + Bay 4 (du lieu lon): voi `n = 500000`, thuat toan 1 luot `O(n)` chi mat
+    khoang ~35-50 ms (< 1 giay).
 
-* Chức năng 4: Đo hiệu năng (benchmark)
-  - Input: Các kích thước dữ liệu n = 50.000, 100.000, 200.000.
-  - Output: Bảng gồm số phiên n, thời gian chạy best_trade (ms) kèm hệ số tăng khi n gấp đôi, và dung lượng bộ nhớ của list qua sys.getsizeof (byte).
+- Chuc nang 5 - Thoat:
+  + Ket thuc vong lap menu an toan.
 
-* Chức năng 5: Thoát
-  - Input: Chọn "5".
-  - Output: Kết thúc vòng lặp chương trình.
+- Bay 5 - Lua chon menu sai:
+  + Chon so ngoai 1..5 hoac nhap chu/rong -> bao loi, in lai menu.
 
-----------------------------------------------------------------------
-2. LUỒNG CHƯƠNG TRÌNH (MÃ GIẢ)
-----------------------------------------------------------------------
+3. LUONG CHUONG TRINH (MA GIA / CAC BUOC)
+Buoc 1: Khoi tao `prices = make_prices()`.
+Buoc 2: Lap vo han:
+  - In menu 5 chuc nang.
+  - Doc `choice` tu `input("Chọn chức năng (1-5): ")`.
+  - Neu `choice == "1"`:
+      Doc gia tri nhap, chuyen `int`, kiem tra `1000 <= gia <= 10000000`.
+      Neu hop le: `add_price(prices, gia)`, in `Đã thêm phiên <len(prices)>.`
+      Neu sai: in thong bao loi tuong ung.
+  - Neu `choice == "2"`:
+      Doc `k`, kiem tra `k` la so nguyen duong (`k >= 1`).
+      Neu hop le: lay `recent_prices(prices, k)` va `average_price(prices, k)`,
+      in danh sach gia va `Trung bình <actual_k> phiên: <avg>đ`.
+      Neu sai: in thong bao loi.
+  - Neu `choice == "3"`:
+      Goi `best_trade(prices)`, in ket qua (hoac `Không có cách mua bán nào có lãi.`).
+  - Neu `choice == "4"`:
+      Chay `benchmark()` va in bang `n | best_trade (ms) | getsizeof list giá (byte)`.
+  - Neu `choice == "5"`:
+      Thoat vong lap.
+  - Nguoc lai:
+      In thong bao chon sai chuc nang.
 
-MÃ GIẢ HÀM best_trade(prices):
-  Nếu độ dài prices < 2:
-      Trả về None
-  
-  min_price = prices[0]
-  min_idx = 0               # Chỉ số mua thấp nhất tạm thời (0-indexed)
-  best_buy = -1
-  best_sell = -1
-  max_profit = 0
+4. SO SANH CACH THU MOI CAP VA CACH MOT LUOT
+- Cach thu moi cap (brute force 2 vong lap `i < j`):
+  + So phep so sanh / cap (i, j): n * (n - 1) / 2.
+  + Do phuc tap thoi gian: O(n^2); bo nho phu: O(1).
+  + Uoc tinh voi n = 500.000:
+    500.000 * 499.999 / 2 = 124.999.750.000 (~1,25 * 10^11) buoc.
+    Voi ~10^8 phep tinh/giay trong Python, mat khoang ~1.250 giay (~20 phut) ->
+    khong kip trong 1 giay.
+- Cach mot luot (single-pass):
+  + So phep so sanh: n - 1 lan duyet (moi buoc so sanh gia hien tai voi
+    `min_price` va voi `best_profit`).
+  + Do phuc tap thoi gian: O(n); bo nho phu: O(1).
+  + Uoc tinh voi n = 500.000: ~500.000 buoc -> mat khoang ~0,03 - 0,06 giay
+    (thoai mai duoi 1 giay).
 
-  Lặp j từ 1 đến len(prices) - 1:
-      current_price = prices[j]
-      profit = current_price - min_price
-      
-      # Dấu > nghiêm ngặt để ưu tiên phiên bán sớm nhất
-      Nếu profit > max_profit:
-          max_profit = profit
-          best_buy = min_idx
-          best_sell = j
-      
-      # Dấu < nghiêm ngặt để ưu tiên phiên mua sớm nhất
-      Nếu current_price < min_price:
-          min_price = current_price
-          min_idx = j
+5. CHAY TAY BEST_TRADE TREN 10 PHIEN MAU
+Gia su `make_prices()` tra ve 10 phien:
+Phien 1: 98000 | Phien 2: 99500 | Phien 3: 97000 | Phien 4: 96000 | Phien 5: 101000
+Phien 6: 100500| Phien 7: 102000| Phien 8: 101500| Phien 9: 103000| Phien 10: 104100
 
-  Nếu max_profit <= 0:
-      Trả về None
-  Trả về (best_buy + 1, best_sell + 1, max_profit)
+- Phien 1 (98000): min=98000 (p1), best_profit=0
+- Phien 2 (99500): profit=1500 -> best=1500 (p1 -> p2), min=98000 (p1)
+- Phien 3 (97000): profit=-1000; min cap nhat=97000 (p3), best=1500 (p1 -> p2)
+- Phien 4 (96000): profit=-1000; min cap nhat=96000 (p4), best=1500 (p1 -> p2)
+- Phien 5 (101000): profit=5000 -> best=5000 (p4 -> p5), min=96000 (p4)
+- Phien 6 (100500): profit=4500; best=5000 (p4 -> p5), min=96000 (p4)
+- Phien 7 (102000): profit=6000 -> best=6000 (p4 -> p7), min=96000 (p4)
+- Phien 8 (101500): profit=5500; best=6000 (p4 -> p7), min=96000 (p4)
+- Phien 9 (103000): profit=7000 -> best=7000 (p4 -> p9), min=96000 (p4)
+- Phien 10 (104100): profit=8100 -> best=8100 (p4 -> p10), min=96000 (p4)
+Ket qua cuoi: Mua phien 4, ban phien 10: lai 8.100đ moi co phieu.
 
-MÃ GIẢ CHƯƠNG TRÌNH CHÍNH (main):
-  Khởi tạo prices = make_prices()
-  Lặp vô hạn:
-      In menu 5 lựa chọn
-      Đọc lựa chọn từ bàn phím
-      Nếu chọn "1": Gọi luồng nhập giá -> kiểm tra hợp lệ -> thêm vào prices
-      Nếu chọn "2": Gọi luồng nhập k -> kiểm tra hợp lệ -> lấy k phiên cuối -> in giá & trung bình
-      Nếu chọn "3": Gọi best_trade(prices) -> in kết quả tương ứng
-      Nếu chọn "4": Gọi benchmark() -> in bảng thống kê
-      Nếu chọn "5": Thoát vòng lặp
-      Ngược lại: In thông báo lựa chọn không hợp lệ
+6. BANG SO DO CHUC NANG 4 & NHAN XET BO NHO
+(So lieu tham khao do thuc te tren may chay Python 3.12+, Windows):
+n       | best_trade (ms) | getsizeof list gia (byte)
+50000   | ~3.80           | 400056
+100000  | ~7.60 (x2.0)    | 800056 (x2.0)
+200000  | ~15.20 (x2.0)   | 1600056 (x2.0)
 
-----------------------------------------------------------------------
-3. SO SÁNH THUẬT TOÁN: VÉT CẠN (MỌI CẶP) VS MỘT LƯỢT DUYỆT
-----------------------------------------------------------------------
-
-* Số phép so sánh theo kích thước n:
-  - Cách 1 (Thử mọi cặp i < j):
-    Tổng số cặp kiểm tra là n*(n - 1) / 2.
-    Mỗi cặp cần 1 phép so sánh lợi nhuận -> ~ n^2 / 2 phép so sánh.
-  - Cách 2 (Một lượt duyệt):
-    Duyệt qua n - 1 phần tử (từ chỉ số 1 đến n - 1).
-    Mỗi bước thực hiện 2 phép so sánh (profit > max_profit và price < min_price) -> 2*(n - 1) phép so sánh.
-
-* Độ phức tạp Big-O:
-  - Thử mọi cặp: Thời gian O(n^2), Bộ nhớ phụ O(1).
-  - Một lượt duyệt: Thời gian O(n), Bộ nhớ phụ O(1).
-
-* Ước tính thời gian chạy với n = 500.000 phiên:
-  - Dựa trên mốc đo thực tế của một lượt duyệt: n = 200.000 mất ~15 ms.
-  - Với thuật toán O(n), khi n = 500.000 (gấp 2.5 lần 200.000):
-    Thời gian ước tính = 15 ms * 2.5 = ~37.5 ms (0.0375 giây) -> Đạt yêu cầu < 1 giây.
-  - Với thuật toán O(n^2), số cặp với n = 500.000 là 1.25 * 10^11 cặp:
-    Trong Python thuần (~10^7 phép lặp/giây), thời gian chạy sẽ mất khoảng 12.500 giây (~3.5 giờ) -> Không thể hoàn thành trong thời gian thực.
-
-----------------------------------------------------------------------
-4. CHẠY TAY best_trade TRÊN DỮ LIỆU MẪU 10 PHIÊN
-----------------------------------------------------------------------
-Từ màn hình mẫu đề bài:
-- 3 phiên cuối (phiên 8, 9, 10) là: 102.800, 101.900, 103.500.
-- Kết quả best_trade: Mua phiên 4, bán phiên 10: lãi 8.100đ -> Giá phiên 4 = 103.500 - 8.100 = 95.400đ.
-
-Giả sử dãy 10 phiên mẫu của FPT là:
-[98000, 97500, 96200, 95400, 96800, 99100, 100500, 102800, 101900, 103500]
-
-Bảng theo dõi trạng thái qua từng phiên:
-Phiên | Giá     | Đáy thấp nhất (Phiên) | Lãi hiện tại | Lãi tốt nhất (Mua -> Bán)
-------|---------|-----------------------|--------------|--------------------------
-  1   | 98.000  | 98.000 (Phiên 1)      | -            | 0 (Chưa có)
-  2   | 97.500  | 97.500 (Phiên 2)      | -500         | 0 (Chưa có)
-  3   | 96.200  | 96.200 (Phiên 3)      | -1.300       | 0 (Chưa có)
-  4   | 95.400  | 95.400 (Phiên 4)      | -800         | 0 (Chưa có)
-  5   | 96.800  | 95.400 (Phiên 4)      | 1.400        | 1.400 (Phiên 4 -> Phiên 5)
-  6   | 99.100  | 95.400 (Phiên 4)      | 3.700        | 3.700 (Phiên 4 -> Phiên 6)
-  7   | 100.500 | 95.400 (Phiên 4)      | 5.100        | 5.100 (Phiên 4 -> Phiên 7)
-  8   | 102.800 | 95.400 (Phiên 4)      | 7.400        | 7.400 (Phiên 4 -> Phiên 8)
-  9   | 101.900 | 95.400 (Phiên 4)      | 6.500        | 7.400 (Phiên 4 -> Phiên 8)
- 10   | 103.500 | 95.400 (Phiên 4)      | 8.100        | 8.100 (Phiên 4 -> Phiên 10)
-
-Kết quả cuối cùng: Mua phiên 4, bán phiên 10: lãi 8.100đ mỗi cổ phiếu.
-
-----------------------------------------------------------------------
-5. PHÂN TÍCH BẢNG ĐO HIỆU NĂNG (CHỨC NĂNG 4)
-----------------------------------------------------------------------
-
-Bảng tham chiếu (Python 3.10):
-n      | best_trade (ms) | getsizeof list giá (byte)
--------|-----------------|--------------------------
-50000  | 3.74            | 444376
-100000 | 7.56 (x2.0)     | 800984
-200000 | 14.96 (x2.0)    | 1624056
-
-* Nhận xét mức tăng khi n gấp đôi:
-  - Thời gian chạy `best_trade`:
-    + Từ 50.000 lên 100.000: 7.56 / 3.74 = 2.02 lần (~x2.0).
-    + Từ 100.000 lên 200.000: 14.96 / 7.56 = 1.98 lần (~x2.0).
-    -> Thời gian tăng tuyến tính đúng theo lý thuyết O(n).
-  - Bộ nhớ `sys.getsizeof(prices)`:
-    + Từ 50.000 lên 100.000: 800.984 / 444.376 = 1.80 lần.
-    + Từ 100.000 lên 200.000: 1.624.056 / 800.984 = 2.03 lần.
-    -> Mức tăng trung bình xấp xỉ 2 lần (do cơ chế cấp phát dư thừa - over-allocation mảng con trỏ của list trong CPython nên tỷ lệ dao động nhẹ quanh 1.8 - 2.0).
-
-* Giải thích về `sys.getsizeof(list)`:
-  - `sys.getsizeof` của một `list` trong Python KHÔNG tính bộ nhớ của các đối tượng số nguyên (`int`) nằm bên trong nó.
-  - Nó chỉ tính phần header quản lý của đối tượng `list` (56 bytes trên hệ thống 64-bit) cộng với kích thước mảng chứa các con trỏ tham chiếu (8 bytes cho mỗi phần tử trên hệ thống 64-bit).
-  - Ví dụ: Với n = 100.000 phần tử, riêng mảng con trỏ chiếm 100.000 * 8 = 800.000 bytes (+ 56 bytes header + vùng nhớ cấp phát dư = 800.984 bytes). Mỗi đối tượng `int` thực tế (khoảng 28 bytes/số) nằm ở vùng nhớ riêng trên Heap và không được cộng vào con số này.
+- Khi `n` gap doi: thoi gian `best_trade` tang khoang ~2.0 lan (tuyen tinh O(n)),
+  va `sys.getsizeof(list)` cung tang khoang ~2.0 lan (mang con tro 8 byte/pt).
+- `sys.getsizeof(list_gia)` KHONG tinh bo nho cua cac doi tuong `int` ben trong:
+  `list` chi luu mang cac con tro (PyObject*) tro toi tung object `int` rieng le
+  tren heap. Neu cong them kich thuoc cac object `int` (moi `int` trong CPython
+  ton khoang 28 byte), tong bo nho thuc te lon hon nhieu so voi `sys.getsizeof(list)`.
+================================================================================

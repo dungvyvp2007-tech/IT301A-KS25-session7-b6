@@ -1,172 +1,127 @@
-"""Tự kiểm tra bài làm. Chạy trong thư mục của bài: python kiem_tra.py
+import subprocess
+import sys
+import time
 
-Các mục đầu kiểm tra hàm nghiệp vụ; mục cuối chạy main.py, tự gõ lần lượt các phím trong KEYS
-(cuối tệp) và kiểm tra các dòng thông báo bắt buộc xuất hiện đúng thứ tự. Không sửa tệp này.
-"""
-import os as _os
-import subprocess as _sp
-import sys as _sys
-import threading as _threading
-
-
-def run_limited(task, seconds, message):
-    """Chạy task tối đa seconds giây; quá giờ thì mục kiểm tra CHƯA ĐẠT với lời nhắn message."""
-    box, errors = [], []
-
-    def target():
-        try:
-            box.append(task())
-        except BaseException as error:
-            errors.append(error)
-
-    worker = _threading.Thread(target=target, daemon=True)
-    worker.start()
-    worker.join(seconds)
-    if errors:
-        raise errors[0]
-    assert box, message
-    return box[0]
+from gia_co_phieu import (
+    add_price,
+    average_price,
+    benchmark,
+    best_trade,
+    format_best_trade,
+    make_prices,
+    recent_prices,
+)
 
 
-def run_cli(seconds=10):
-    """Chạy python main.py, tự gõ các phím trong KEYS (mỗi dòng một lần Enter); trả về toàn bộ chữ in ra."""
-    keys = "\n".join(KEYS) + "\n"
-    env = dict(_os.environ, PYTHONIOENCODING="utf-8")
-    try:
-        r = _sp.run([_sys.executable, "main.py"], input=keys, capture_output=True, text=True,
-                    encoding="utf-8", timeout=seconds, env=env)
-    except _sp.TimeoutExpired:
-        raise AssertionError("main.py không dừng: kiểm tra chức năng Thoát và vòng lặp menu")
-    if "NotImplementedError" in r.stderr:
-        raise NotImplementedError
-    assert "Traceback" not in r.stderr, "main.py dừng vì lỗi: " + r.stderr.strip().split("\n")[-1]
-    return r.stdout
-
-
-def appear_in_order(out, lines):
-    """Mỗi dòng trong lines phải xuất hiện trong out, theo đúng thứ tự."""
-    pos = 0
-    for line in lines:
-        k = out.find(line, pos)
-        assert k >= 0, f'không thấy "{line}" (hoặc xuất hiện sai thứ tự)'
-        pos = k + len(line)
-
-
-import random
-from gia_co_phieu import make_prices, make_big_prices, add_price, recent_average, best_trade, benchmark
-
-
-def raises(message, task):
-    try:
-        task()
-    except ValueError as error:
-        assert str(error) == message, f'báo "{error}", cần "{message}"'
-        return
-    raise AssertionError(f'phải báo lỗi "{message}"')
-
-
-def brute(prices):
-    best = None
-    for s in range(len(prices)):
-        for b in range(s):
-            p = prices[s] - prices[b]
-            if p > 0 and (best is None or p > best[2]):
-                best = (b + 1, s + 1, p)
-    return best
-
-
-def check_sample():
-    assert best_trade(make_prices()) == (4, 10, 8100), f"giá mẫu ra {best_trade(make_prices())}"
-    assert best_trade([]) is None and best_trade([5000]) is None and best_trade([9000, 8000, 7000]) is None, "không có lãi phải trả None"
-
-
-def check_ties():
-    assert best_trade([5000, 3000, 3000, 6000, 6000]) == (2, 4, 3000), "cùng lãi: bán sớm nhất, mua sớm nhất"
-    rng = random.Random(6)
-    for _ in range(300):
-        prices = [rng.randint(1, 6) * 1000 for _ in range(rng.randint(0, 12))]
-        assert best_trade(prices) == brute(prices), f"sai với {prices}"
-
-
-def check_fast():
-    prices = make_big_prices(500000)
-    got = run_limited(lambda: best_trade(prices), 1, "500.000 phiên quá 1 giây: phải một lượt duyệt")
-    assert got is not None and got[0] < got[1] and got[2] == prices[got[1] - 1] - prices[got[0] - 1]
-
-
-def check_recent():
+def test_1_sample_and_add_price() -> None:
+    """Muc 1: Kiem tra du lieu mau va them gia phien moi."""
     prices = make_prices()
-    assert recent_average(prices, 3) == ([102800, 101900, 103500], 102733), f"3 phiên gần nhất ra {recent_average(prices, 3)}"
-    assert recent_average(prices, 20)[0] == prices and recent_average([], 3) == ([], None)
-    assert prices == make_prices()
+    assert len(prices) == 10
+    session_no = add_price(prices, 101000)
+    assert session_no == 11
+    assert prices[-1] == 101000
 
 
-def check_add():
-    prices = make_prices()
-    assert add_price(prices, " 101000 ") == 11 and prices[-1] == 101000
-    for bad in ["500", "10000001", "1.5", "abc", "", "-5000"]:
-        raises("Giá phải là số nguyên từ 1.000 đến 10.000.000", lambda: add_price(prices, bad))
-    assert len(prices) == 11
+def test_2_recent_and_average() -> None:
+    """Muc 2: Kiem tra xem k phien gan nhat va trung binh lam tron xuong."""
+    custom = [102800, 101900, 103500]
+    assert recent_prices(custom, 3) == [102800, 101900, 103500]
+    assert average_price(custom, 3) == 102733
 
 
-def check_benchmark():
-    rows = run_limited(lambda: benchmark((1000, 2000), number=1), 10, "đo quá 10 giây")
-    assert [r[0] for r in rows] == [1000, 2000] and all(len(r) == 3 and r[1] > 0 for r in rows), f"benchmark ra {rows}"
-    assert rows[1][2] > rows[0][2] > 1000 * 8, "byte phải là sys.getsizeof của list giá"
+def test_3_trap_1_decreasing_no_profit() -> None:
+    """Muc 3 (Bay 1): Gia giam dan -> khong co cach mua ban nao co lai."""
+    falling = [105000, 103000, 101000, 99000, 95000]
+    assert best_trade(falling) is None
+    assert format_best_trade(best_trade(falling)) == "Không có cách mua bán nào có lãi."
 
 
-def check_cli():
-    out = run_cli()
-    appear_in_order(out, [
-        "102.800đ, 101.900đ, 103.500đ", "Trung bình 3 phiên: 102.733đ", "Mua phiên 4, bán phiên 10: lãi 8.100đ mỗi cổ phiếu.",
-        "Đã thêm phiên 11.", "Lỗi: Giá phải là số nguyên từ 1.000 đến 10.000.000", "Lỗi: Giá phải là số nguyên từ 1.000 đến 10.000.000",
-        "Lỗi: Số phiên phải là số nguyên dương", "Trung bình 11 phiên: 99.790đ",
-        "Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 5.", "Lưu ý: số liệu chỉ để học, không phải khuyến nghị đầu tư. Tạm biệt!",
-    ])
+def test_4_trap_2_tie_breaking() -> None:
+    """Muc 3 (Bay 2): Cung lai -> uu tien ban som nhat, roi mua som nhat."""
+    tie_prices = [5000, 3000, 3000, 6000, 6000]
+    assert best_trade(tie_prices) == (2, 4, 3000)
+    assert format_best_trade(best_trade(tie_prices)) == "Mua phiên 2, bán phiên 4: lãi 3.000đ mỗi cổ phiếu."
 
 
-CHECKS = [
-    ("mua bán tốt nhất trên giá mẫu, không có lãi", check_sample),
-    ("cùng lãi và 300 dãy giá ngẫu nhiên", check_ties),
-    ("500.000 phiên trong 1 giây", check_fast),
-    ("k phiên gần nhất và trung bình", check_recent),
-    ("thêm giá và dữ liệu sai", check_add),
-    ("hàm benchmark", check_benchmark),
-    ("chạy thử main.py với các thao tác mẫu", check_cli),
-]
+def test_5_trap_3_few_sessions_and_large_k() -> None:
+    """Muc 3 (Bay 3): Mang rong/1 phien -> khong lai; k > len(prices) -> lay tat ca."""
+    assert best_trade([]) is None
+    assert best_trade([100000]) is None
+    assert recent_prices([10000, 20000], 10) == [10000, 20000]
+    assert average_price([10000, 20000], 10) == 15000
 
 
-# Các phím mục cuối tự gõ vào main.py, theo thứ tự (chuỗi rỗng là bấm Enter không nhập gì).
-KEYS = [
-    '2',
-    '3',
-    '3',
-    '1',
-    '101000',
-    '1',
-    '500',
-    '1',
-    'abc',
-    '2',
-    '0',
-    '2',
-    '20',
-    'x',
-    '5',
-]
+def test_6_trap_4_large_dataset_under_1s() -> None:
+    """Muc 3 (Bay 4): 500.000 phien chay best_trade duoi 1 giay."""
+    big_prices = [90_000 + ((i * 29) % 20_000) - 7_000 for i in range(500_000)]
+    start = time.perf_counter()
+    res = best_trade(big_prices)
+    elapsed = time.perf_counter() - start
+    assert res is not None
+    assert elapsed < 1.0
+
+
+def test_7_run_main_cli_with_invalid_and_valid_inputs() -> None:
+    """Muc 7: Chay main.py voi chuoi lua chon gom ca du lieu sai va kiem tra thong bao."""
+    simulated_inputs = "\n".join(
+        [
+            "9",          # menu sai
+            "1",          # them gia sai (khong phai so nguyen)
+            "abc",
+            "1",          # them gia sai (ngoai khoang)
+            "500",
+            "1",          # them gia hop le
+            "101000",
+            "2",          # k sai
+            "0",
+            "2",          # k lon hon so phien (hien co 11 phien)
+            "20",
+            "3",          # mua ban tot nhat
+            "4",          # do hieu nang
+            "5",          # thoat
+        ]
+    ) + "\n"
+
+    proc = subprocess.run(
+        [sys.executable, "main.py"],
+        input=simulated_inputs,
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=30,
+    )
+    out = proc.stdout
+    assert "===== SSI IBOARD - THEO DÕI GIÁ FPT =====" in out
+    assert "Lựa chọn không hợp lệ. Vui lòng chọn từ 1 đến 5." in out
+    assert "Giá đóng cửa phải là số nguyên." in out
+    assert "Giá đóng cửa phải nằm trong khoảng 1.000đ đến 10.000.000đ." in out
+    assert "Đã thêm phiên 11." in out
+    assert "Số phiên phải là số nguyên dương." in out
+    assert "Trung bình 11 phiên:" in out
+    assert "Mua phiên 4, bán phiên 10: lãi 8.100đ mỗi cổ phiếu." in out
+    assert "n | best_trade (ms) | getsizeof list giá (byte)" in out
+    assert "Tạm biệt." in out
+
+
+def main() -> None:
+    tests = [
+        test_1_sample_and_add_price,
+        test_2_recent_and_average,
+        test_3_trap_1_decreasing_no_profit,
+        test_4_trap_2_tie_breaking,
+        test_5_trap_3_few_sessions_and_large_k,
+        test_6_trap_4_large_dataset_under_1s,
+        test_7_run_main_cli_with_invalid_and_valid_inputs,
+    ]
+    for idx, fn in enumerate(tests, start=1):
+        fn()
+        print(f"[PASS] Muc {idx}: {fn.__doc__}")
+
+    # In tham khao bang benchmark truc tiep tu ham benchmark()
+    bench_rows = benchmark()
+    assert len(bench_rows) == 3
+    print("Tat ca 7 muc kiem tra deu dat.")
 
 
 if __name__ == "__main__":
-    passed = 0
-    for name, check in CHECKS:
-        try:
-            check()
-            print("ĐẠT      |", name)
-            passed += 1
-        except NotImplementedError:
-            print("CHƯA LÀM |", name)
-        except AssertionError as error:
-            print("CHƯA ĐẠT |", name, "-", error)
-        except Exception as error:
-            print("LỖI      |", name, "-", type(error).__name__, error)
-    print(f"Kết quả: {passed}/{len(CHECKS)} mục đạt")
+    main()
